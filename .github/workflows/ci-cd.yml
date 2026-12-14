@@ -41,7 +41,7 @@ jobs:
         run: python -m unittest discover -s tests -v
 
   build-and-health-check:
-    name: Build and verify container
+    name: Build and verify containers
     needs: test
     runs-on: ubuntu-latest
     steps:
@@ -81,6 +81,33 @@ jobs:
           echo "Container did not become healthy before timeout." >&2
           exit 1
 
+      - name: Set up ARM64 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ARM64 image for deployment
+        env:
+          DEPLOY_IMAGE: cats-vs-dogs:${{ github.sha }}
+          IMAGE_ARCHIVE: ${{ runner.temp }}/cats-vs-dogs-arm64.tar
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            --output "type=docker,dest=$IMAGE_ARCHIVE" \
+            --tag "$DEPLOY_IMAGE" \
+            ./cats-vs-dogs
+
+      - name: Upload ARM64 image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cats-vs-dogs-arm64-${{ github.sha }}
+          path: ${{ runner.temp }}/cats-vs-dogs-arm64.tar
+          if-no-files-found: error
+          retention-days: 1
+
   deploy-to-kind:
     name: Deploy to local kind cluster
     needs:
@@ -99,6 +126,12 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Download ARM64 image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cats-vs-dogs-arm64-${{ github.sha }}
+          path: ${{ runner.temp }}/image
+
       - name: Verify local kind cluster
         run: |
           test "$(kubectl config current-context)" = "kind-devops"
@@ -106,30 +139,14 @@ jobs:
           kubectl --context kind-devops --namespace devops-ete \
             get deployment cats-vs-dogs >/dev/null
 
-      - name: Build ARM64 image and load it into kind
+      - name: Load ARM64 image into Docker and kind
         env:
           DEPLOY_IMAGE: cats-vs-dogs:${{ github.sha }}
         run: |
-          docker_context="$(docker context show)"
-          docker_config="${RUNNER_TEMP}/docker-config-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          mkdir "$docker_config"
-          ln -s "$HOME/.docker/contexts" "$docker_config/contexts"
-          if [ -d "$HOME/.docker/cli-plugins" ]; then
-            ln -s "$HOME/.docker/cli-plugins" "$docker_config/cli-plugins"
-          fi
-          printf '{"auths":{},"currentContext":"%s"}\n' "$docker_context" \
-            > "$docker_config/config.json"
-          export DOCKER_CONFIG="$docker_config"
-          docker_host="$(docker --config "$docker_config" \
-            context inspect "$docker_context" \
-            --format '{{.Endpoints.docker.Host}}')"
-          export DOCKER_HOST="$docker_host"
-
-          docker --config "$docker_config" buildx build \
-            --platform linux/arm64 \
-            --load \
-            --tag "$DEPLOY_IMAGE" \
-            ./cats-vs-dogs
+          docker load --input \
+            "${RUNNER_TEMP}/image/cats-vs-dogs-arm64.tar"
+          docker image inspect "$DEPLOY_IMAGE" \
+            --format '{{.Os}}/{{.Architecture}}'
           kind load docker-image "$DEPLOY_IMAGE" --name devops
 
       - name: Update deployment and verify rollout
