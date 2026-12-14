@@ -120,8 +120,12 @@ jobs:
           printf '{"auths":{},"currentContext":"%s"}\n' "$docker_context" \
             > "$docker_config/config.json"
           export DOCKER_CONFIG="$docker_config"
+          docker_host="$(docker --config "$docker_config" \
+            context inspect "$docker_context" \
+            --format '{{.Endpoints.docker.Host}}')"
+          export DOCKER_HOST="$docker_host"
 
-          docker buildx build \
+          docker --config "$docker_config" buildx build \
             --platform linux/arm64 \
             --load \
             --tag "$DEPLOY_IMAGE" \
