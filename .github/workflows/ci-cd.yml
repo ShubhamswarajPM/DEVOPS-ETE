@@ -89,24 +89,14 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build ARM64 image for deployment
-        env:
-          DEPLOY_IMAGE: cats-vs-dogs:${{ github.sha }}
-          IMAGE_ARCHIVE: ${{ runner.temp }}/cats-vs-dogs-arm64.tar
+      # Proves the Dockerfile builds for the cluster's architecture, including on
+      # pull requests, which never reach the self-hosted ARM64 runner.
+      - name: Verify ARM64 image build
         run: |
           docker buildx build \
             --platform linux/arm64 \
-            --output "type=docker,dest=$IMAGE_ARCHIVE" \
-            --tag "$DEPLOY_IMAGE" \
+            --output type=cacheonly \
             ./cats-vs-dogs
-
-      - name: Upload ARM64 image artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: cats-vs-dogs-arm64-${{ github.sha }}
-          path: ${{ runner.temp }}/cats-vs-dogs-arm64.tar
-          if-no-files-found: error
-          retention-days: 1
 
   deploy-to-kind:
     name: Deploy to local kind cluster
@@ -126,12 +116,6 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Download ARM64 image artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: cats-vs-dogs-arm64-${{ github.sha }}
-          path: ${{ runner.temp }}/image
-
       - name: Verify local kind cluster
         run: |
           test "$(kubectl config current-context)" = "kind-devops"
@@ -139,14 +123,40 @@ jobs:
           kubectl --context kind-devops --namespace devops-ete \
             get deployment cats-vs-dogs >/dev/null
 
-      - name: Load ARM64 image into Docker and kind
+      # The runner is a launchd service and cannot unlock the macOS Keychain.
+      # Omitting credsStore is not enough: when a config has no credentials at
+      # all, the Docker CLI auto-selects docker-credential-osxkeychain. The
+      # placeholder entry (a reserved, non-existent host) disables that, so the
+      # public base image is pulled anonymously.
+      - name: Isolate Docker from the macOS Keychain
+        run: |
+          docker_host="$(docker context inspect \
+            --format '{{.Endpoints.docker.Host}}')"
+          docker_config="$(mktemp -d "${RUNNER_TEMP}/docker-config.XXXXXX")"
+          if [ -d "$HOME/.docker/cli-plugins" ]; then
+            ln -s "$HOME/.docker/cli-plugins" "$docker_config/cli-plugins"
+          fi
+          echo '{"auths":{"placeholder.invalid":{}}}' > "$docker_config/config.json"
+          echo "DOCKER_HOST=$docker_host" >> "$GITHUB_ENV"
+          echo "DOCKER_CONFIG=$docker_config" >> "$GITHUB_ENV"
+
+      - name: Build ARM64 image and load it into kind
         env:
           DEPLOY_IMAGE: cats-vs-dogs:${{ github.sha }}
         run: |
-          docker load --input \
-            "${RUNNER_TEMP}/image/cats-vs-dogs-arm64.tar"
-          docker image inspect "$DEPLOY_IMAGE" \
-            --format '{{.Os}}/{{.Architecture}}'
+          docker buildx build \
+            --platform linux/arm64 \
+            --load \
+            --tag "$DEPLOY_IMAGE" \
+            ./cats-vs-dogs
+
+          image_arch="$(docker image inspect "$DEPLOY_IMAGE" \
+            --format '{{.Architecture}}')"
+          node_arch="$(kubectl --context kind-devops get nodes \
+            --output=jsonpath='{.items[0].status.nodeInfo.architecture}')"
+          echo "Image architecture: $image_arch; node architecture: $node_arch"
+          test "$image_arch" = "$node_arch"
+
           kind load docker-image "$DEPLOY_IMAGE" --name devops
 
       - name: Update deployment and verify rollout
@@ -161,7 +171,10 @@ jobs:
           pod="$(kubectl --context kind-devops --namespace devops-ete \
             get pods --selector=app=cats-vs-dogs \
             --field-selector=status.phase=Running \
-            --output=jsonpath='{.items[0].metadata.name}')"
+            --output=jsonpath="{range .items[?(@.spec.containers[0].image==\"$DEPLOY_IMAGE\")]}{.metadata.name}{\"\\n\"}{end}" \
+            | head -n 1)"
+          test -n "$pod"
+          echo "Verifying pod $pod running $DEPLOY_IMAGE"
           kubectl --context kind-devops --namespace devops-ete \
             exec "$pod" -- python -c \
             'import json, urllib.request; response = urllib.request.urlopen("http://127.0.0.1:5000/health", timeout=5); body = json.loads(response.read()); assert response.status == 200 and body.get("status") == "ok", body; print(body)'

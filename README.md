@@ -30,7 +30,10 @@ Captured command outputs for the practical are stored under
 
 The GitHub Actions workflow at `.github/workflows/ci-cd.yml` runs Python
 application tests and builds and health-checks the Docker image on GitHub-hosted
-Ubuntu runners. Deployment is restricted to pushes to `main` or a confirmed
+Ubuntu runners, and verifies that the image also builds for ARM64. The deployment
+job then builds the ARM64 image natively on the self-hosted Mac and loads it into
+kind. That job uses an isolated Docker configuration, because the runner service
+cannot unlock the macOS Keychain. Deployment is restricted to pushes to `main` or a confirmed
 manual run from `main`; pull requests never execute on the self-hosted runner.
 
 The deployment job expects a registered self-hosted macOS ARM64 runner with
