@@ -110,6 +110,17 @@ jobs:
         env:
           DEPLOY_IMAGE: cats-vs-dogs:${{ github.sha }}
         run: |
+          docker_context="$(docker context show)"
+          docker_config="${RUNNER_TEMP}/docker-config-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir "$docker_config"
+          ln -s "$HOME/.docker/contexts" "$docker_config/contexts"
+          if [ -d "$HOME/.docker/cli-plugins" ]; then
+            ln -s "$HOME/.docker/cli-plugins" "$docker_config/cli-plugins"
+          fi
+          printf '{"auths":{},"currentContext":"%s"}\n' "$docker_context" \
+            > "$docker_config/config.json"
+          export DOCKER_CONFIG="$docker_config"
+
           docker buildx build \
             --platform linux/arm64 \
             --load \
