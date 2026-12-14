@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "cats-vs-dogs.fullname" . }}
+  labels:
+{{ include "cats-vs-dogs.labels" . | indent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+      protocol: TCP
+  selector:
+{{ include "cats-vs-dogs.selectorLabels" . | indent 4 }}

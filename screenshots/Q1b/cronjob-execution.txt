@@ -1,0 +1,21 @@
+$ kubectl --context kind-devops -n devops-ete patch cronjob cats-vs-dogs-model-maintenance --type=merge -p {"spec":{"schedule":"* * * * *"}}
+cronjob.batch/cats-vs-dogs-model-maintenance patched
+
+$ Wait for the CronJob controller to create a scheduled Job (up to 180 seconds)
+Last scheduled time: 2026-12-14T04:06:00Z
+CronJob schedule time was recorded but no Job was found.
+
+Troubleshooting: CronJob controller labels this Job by job-name; using the observed generated name.
+$ kubectl --context kind-devops -n devops-ete wait --for=condition=complete job/cats-vs-dogs-model-maintenance-29953686 --timeout=120s
+job.batch/cats-vs-dogs-model-maintenance-29953686 condition met
+
+$ kubectl --context kind-devops -n devops-ete get job cats-vs-dogs-model-maintenance-29953686
+NAME                                      STATUS     COMPLETIONS   DURATION   AGE
+cats-vs-dogs-model-maintenance-29953686   Complete   1/1           6s         23s
+
+$ kubectl --context kind-devops -n devops-ete logs job/cats-vs-dogs-model-maintenance-29953686
+MobileNetV2 model maintenance check passed: Cat, model score=0.0009
+
+$ kubectl --context kind-devops -n devops-ete get cronjob cats-vs-dogs-model-maintenance
+NAME                             SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cats-vs-dogs-model-maintenance   0 3 * * *   Etc/UTC    False     0        24s             89s

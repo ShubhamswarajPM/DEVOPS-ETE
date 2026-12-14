@@ -1,0 +1,19 @@
+$ kubectl --context kind-devops -n devops-ete apply -f kubernetes/job.yaml
+job.batch/cats-vs-dogs-health-validation created
+
+$ kubectl --context kind-devops -n devops-ete wait --for=condition=complete job/cats-vs-dogs-health-validation --timeout=120s
+job.batch/cats-vs-dogs-health-validation condition met
+
+$ kubectl --context kind-devops -n devops-ete get job cats-vs-dogs-health-validation
+NAME                             STATUS     COMPLETIONS   DURATION   AGE
+cats-vs-dogs-health-validation   Complete   1/1           10s        10s
+
+$ kubectl --context kind-devops -n devops-ete logs job/cats-vs-dogs-health-validation
+Health validation passed: HTTP 200, version=2.0.0
+
+$ kubectl --context kind-devops -n devops-ete apply -f kubernetes/cronjob.yaml
+cronjob.batch/cats-vs-dogs-model-maintenance created
+
+$ kubectl --context kind-devops -n devops-ete get cronjob cats-vs-dogs-model-maintenance
+NAME                             SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cats-vs-dogs-model-maintenance   0 3 * * *   Etc/UTC    False     0        <none>          1s

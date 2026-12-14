@@ -1,0 +1,17 @@
+$ kubectl --context kind-devops -n devops-ete scale deployment/cats-vs-dogs --replicas=4
+deployment.apps/cats-vs-dogs scaled
+
+$ kubectl --context kind-devops -n devops-ete rollout status deployment/cats-vs-dogs --timeout=240s
+Waiting for deployment "cats-vs-dogs" rollout to finish: 2 of 4 updated replicas are available...
+Waiting for deployment "cats-vs-dogs" rollout to finish: 3 of 4 updated replicas are available...
+deployment "cats-vs-dogs" successfully rolled out
+
+$ kubectl --context kind-devops -n devops-ete get deployment,pods -l app=cats-vs-dogs -o wide
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS     IMAGES            SELECTOR
+deployment.apps/cats-vs-dogs   4/4     4            4           25m   cats-vs-dogs   cats-vs-dogs:v2   app=cats-vs-dogs
+
+NAME                                READY   STATUS    RESTARTS   AGE   IP            NODE                   NOMINATED NODE   READINESS GATES
+pod/cats-vs-dogs-6ff55b4569-4rd68   1/1     Running   0          12s   10.244.0.80   devops-control-plane   <none>           <none>
+pod/cats-vs-dogs-6ff55b4569-dfkvv   1/1     Running   0          19m   10.244.0.56   devops-control-plane   <none>           <none>
+pod/cats-vs-dogs-6ff55b4569-jlprf   1/1     Running   0          19m   10.244.0.55   devops-control-plane   <none>           <none>
+pod/cats-vs-dogs-6ff55b4569-thtnw   1/1     Running   0          12s   10.244.0.79   devops-control-plane   <none>           <none>

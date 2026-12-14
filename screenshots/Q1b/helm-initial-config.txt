@@ -1,0 +1,16 @@
+$ helm --kube-context kind-devops upgrade cats-vs-dogs-helm helm/cats-vs-dogs -n devops-helm --reuse-values --set-string appConfig.APP_ENV=devops-helm-initial --set-string appConfig.MODEL_PATH=/app/models/mobilenetv2-12.onnx --set-string podAnnotations.rollout-trigger=helm-upgrade-1 --wait --timeout=240s
+Release "cats-vs-dogs-helm" has been upgraded. Happy Helming!
+NAME: cats-vs-dogs-helm
+LAST DEPLOYED: Mon Dec 14 09:37:47 2026
+NAMESPACE: devops-helm
+STATUS: deployed
+REVISION: 3
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+
+$ kubectl --context kind-devops -n devops-helm rollout status deployment/cats-vs-dogs-helm-cats-vs-dogs --timeout=180s
+deployment "cats-vs-dogs-helm-cats-vs-dogs" successfully rolled out
+
+$ kubectl --context kind-devops -n devops-helm get configmap cats-vs-dogs-helm-cats-vs-dogs-config
+NAME                                    DATA   AGE
+cats-vs-dogs-helm-cats-vs-dogs-config   2      15s

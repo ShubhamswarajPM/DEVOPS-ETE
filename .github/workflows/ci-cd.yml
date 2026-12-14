@@ -1,0 +1,135 @@
+name: Cats vs Dogs CI/CD
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      deploy_confirmed:
+        description: Confirm deployment to the local kind-devops cluster
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test application
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: cats-vs-dogs/requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r cats-vs-dogs/requirements.txt
+
+      - name: Run application tests
+        working-directory: cats-vs-dogs
+        run: python -m unittest discover -s tests -v
+
+  build-and-health-check:
+    name: Build and verify container
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build application image
+        env:
+          CI_IMAGE: cats-vs-dogs:${{ github.sha }}-ci
+        run: docker build --tag "$CI_IMAGE" ./cats-vs-dogs
+
+      - name: Verify container health
+        env:
+          CI_IMAGE: cats-vs-dogs:${{ github.sha }}-ci
+        run: |
+          set -euo pipefail
+          container_name="cats-vs-dogs-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker rm --force "$container_name" >/dev/null 2>&1 || true' EXIT
+
+          docker run --detach --name "$container_name" "$CI_IMAGE" >/dev/null
+          for attempt in $(seq 1 90); do
+            health="$(docker inspect --format='{{.State.Health.Status}}' "$container_name")"
+            if [ "$health" = "healthy" ]; then
+              echo "Container health check passed on check $attempt."
+              exit 0
+            fi
+            state="$(docker inspect --format='{{.State.Status}}' "$container_name")"
+            if [ "$state" != "running" ] || [ "$health" = "unhealthy" ]; then
+              docker logs "$container_name"
+              echo "Container failed before becoming healthy." >&2
+              exit 1
+            fi
+            sleep 2
+          done
+
+          docker logs "$container_name"
+          echo "Container did not become healthy before timeout." >&2
+          exit 1
+
+  deploy-to-kind:
+    name: Deploy to local kind cluster
+    needs:
+      - test
+      - build-and-health-check
+    # Pull requests never reach this self-hosted runner.
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/main' &&
+       inputs.deploy_confirmed == true)
+    runs-on: [self-hosted, macOS, ARM64]
+    environment:
+      name: devops-ete
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Verify local kind cluster
+        run: |
+          test "$(kubectl config current-context)" = "kind-devops"
+          kind get clusters | grep --fixed-strings --line-regexp --quiet devops
+          kubectl --context kind-devops --namespace devops-ete \
+            get deployment cats-vs-dogs >/dev/null
+
+      - name: Build ARM64 image and load it into kind
+        env:
+          DEPLOY_IMAGE: cats-vs-dogs:${{ github.sha }}
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            --load \
+            --tag "$DEPLOY_IMAGE" \
+            ./cats-vs-dogs
+          kind load docker-image "$DEPLOY_IMAGE" --name devops
+
+      - name: Update deployment and verify rollout
+        env:
+          DEPLOY_IMAGE: cats-vs-dogs:${{ github.sha }}
+        run: |
+          kubectl --context kind-devops --namespace devops-ete \
+            set image deployment/cats-vs-dogs \
+            cats-vs-dogs="$DEPLOY_IMAGE"
+          kubectl --context kind-devops --namespace devops-ete \
+            rollout status deployment/cats-vs-dogs --timeout=240s
+          pod="$(kubectl --context kind-devops --namespace devops-ete \
+            get pods --selector=app=cats-vs-dogs \
+            --field-selector=status.phase=Running \
+            --output=jsonpath='{.items[0].metadata.name}')"
+          kubectl --context kind-devops --namespace devops-ete \
+            exec "$pod" -- python -c \
+            'import json, urllib.request; response = urllib.request.urlopen("http://127.0.0.1:5000/health", timeout=5); body = json.loads(response.read()); assert response.status == 200 and body.get("status") == "ok", body; print(body)'

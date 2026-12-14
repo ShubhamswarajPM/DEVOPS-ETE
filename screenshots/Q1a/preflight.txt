@@ -1,0 +1,76 @@
+$ kubectl config current-context
+kind-devops
+
+$ kind get clusters
+devops
+
+$ kubectl --context kind-devops get namespace devops-ete
+NAME         STATUS   AGE
+devops-ete   Active   24m
+
+$ kubectl --context kind-devops -n devops-ete get deployment cats-vs-dogs -o wide
+NAME           READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS     IMAGES            SELECTOR
+cats-vs-dogs   3/3     3            3           24m   cats-vs-dogs   cats-vs-dogs:v2   app=cats-vs-dogs
+
+$ kubectl --context kind-devops top nodes
+error: Metrics API not available
+
+$ docker exec devops-control-plane nproc; cat /proc/loadavg; free -h
+8
+3.61 3.27 2.21 1/743 19174
+               total        used        free      shared  buff/cache   available
+Mem:           3.8Gi       2.0Gi       161Mi        11Mi       1.9Gi       1.8Gi
+Swap:          1.0Gi          0B       1.0Gi
+
+$ docker stats --no-stream devops-control-plane
+CONTAINER ID   NAME                   CPU %     MEM USAGE / LIMIT     MEM %     NET I/O          BLOCK I/O       PIDS
+b7378d8d44d1   devops-control-plane   28.03%    1.388GiB / 3.825GiB   36.29%    722kB / 2.36MB   794MB / 893MB   436
+
+$ kubectl --context kind-devops describe node devops-control-plane (allocated resources)
+Allocatable:
+  cpu:                8
+  ephemeral-storage:  240120725504
+  hugepages-1Gi:      0
+  hugepages-2Mi:      0
+  hugepages-32Mi:     0
+  hugepages-64Ki:     0
+  memory:             4010356Ki
+  pods:               110
+System Info:
+Allocated resources:
+  (Total limits may be over 100 percent, i.e., overcommitted.)
+  Resource           Requests      Limits
+  --------           --------      ------
+  cpu                1350m (16%)   4 (50%)
+  memory             1314Mi (33%)  3412Mi (87%)
+  ephemeral-storage  0 (0%)        0 (0%)
+  hugepages-1Gi      0 (0%)        0 (0%)
+  hugepages-2Mi      0 (0%)        0 (0%)
+  hugepages-32Mi     0 (0%)        0 (0%)
+  hugepages-64Ki     0 (0%)        0 (0%)
+Events:              <none>
+
+$ docker exec devops-control-plane nproc; cat /proc/loadavg; free -h
+8
+2.06 2.86 2.20 6/779 20107
+               total        used        free      shared  buff/cache   available
+Mem:           3.8Gi       2.1Gi        74Mi        11Mi       1.9Gi       1.7Gi
+Swap:          1.0Gi          0B       1.0Gi
+
+$ docker stats --no-stream devops-control-plane
+CONTAINER ID   NAME                   CPU %     MEM USAGE / LIMIT     MEM %     NET I/O          BLOCK I/O       PIDS
+b7378d8d44d1   devops-control-plane   61.48%    1.497GiB / 3.825GiB   39.15%    808kB / 2.59MB   795MB / 903MB   470
+
+$ kubectl --context kind-devops describe node devops-control-plane (allocated resources)
+Allocated resources:
+  (Total limits may be over 100 percent, i.e., overcommitted.)
+  Resource           Requests      Limits
+  --------           --------      ------
+  cpu                1450m (18%)   5 (62%)
+  memory             1570Mi (40%)  4180Mi (106%)
+  ephemeral-storage  0 (0%)        0 (0%)
+  hugepages-1Gi      0 (0%)        0 (0%)
+  hugepages-2Mi      0 (0%)        0 (0%)
+  hugepages-32Mi     0 (0%)        0 (0%)
+  hugepages-64Ki     0 (0%)        0 (0%)
+Events:              <none>

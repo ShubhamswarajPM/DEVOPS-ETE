@@ -1,0 +1,45 @@
+$ kubectl --context kind-devops config current-context
+kind-devops
+
+$ kubectl --context kind-devops -n devops-ete rollout status deployment/cats-vs-dogs --timeout=180s
+deployment "cats-vs-dogs" successfully rolled out
+
+$ kubectl --context kind-devops -n devops-ete get deployment cats-vs-dogs -o wide
+NAME           READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS     IMAGES            SELECTOR
+cats-vs-dogs   4/4     4            4           31m   cats-vs-dogs   cats-vs-dogs:v2   app=cats-vs-dogs
+
+$ kubectl --context kind-devops -n devops-ete get pods --selector=app=cats-vs-dogs --field-selector=status.phase=Running -o wide
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE                   NOMINATED NODE   READINESS GATES
+cats-vs-dogs-7cb6658bc-6v5k5   1/1     Running   0          4m47s   10.244.0.86   devops-control-plane   <none>           <none>
+cats-vs-dogs-7cb6658bc-npq9x   1/1     Running   0          5m9s    10.244.0.84   devops-control-plane   <none>           <none>
+cats-vs-dogs-7cb6658bc-r7thb   1/1     Running   0          5m21s   10.244.0.82   devops-control-plane   <none>           <none>
+cats-vs-dogs-7cb6658bc-zd2pq   1/1     Running   0          4m58s   10.244.0.85   devops-control-plane   <none>           <none>
+
+$ kubectl --context kind-devops -n devops-ete get deployment cats-vs-dogs resource/strategy summary
+replicas=4 ready=4 image=cats-vs-dogs:v2 pullPolicy=Never requestsCPU=100m requestsMemory=256Mi limitsCPU=1 limitsMemory=768Mi strategy=RollingUpdate maxSurge=1 maxUnavailable=0
+
+$ kubectl --context kind-devops -n devops-ete get service,endpoints cats-vs-dogs-service
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME                           TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)   AGE
+service/cats-vs-dogs-service   ClusterIP   10.96.240.253   <none>        80/TCP    31m
+
+NAME                             ENDPOINTS                                                        AGE
+endpoints/cats-vs-dogs-service   10.244.0.82:5000,10.244.0.84:5000,10.244.0.85:5000 + 1 more...   31m
+
+$ kubectl --context kind-devops -n devops-ete rollout history deployment/cats-vs-dogs
+deployment.apps/cats-vs-dogs 
+REVISION  CHANGE-CAUSE
+1         <none>
+2         <none>
+3         <none>
+
+
+$ kubectl --context kind-devops -n devops-ete exec cats-vs-dogs-7cb6658bc-6v5k5 -- <service health request>
+Service health: 200 {'status': 'ok', 'version': '2.0.0'}
+
+$ kubectl --context kind-devops -n devops-ete get endpoints cats-vs-dogs-service -o jsonpath=ready-addresses
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+10.244.0.82
+10.244.0.84
+10.244.0.85
+10.244.0.86

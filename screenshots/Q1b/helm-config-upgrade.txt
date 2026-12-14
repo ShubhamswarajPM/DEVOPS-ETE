@@ -1,0 +1,64 @@
+$ helm --kube-context kind-devops upgrade cats-vs-dogs-helm helm/cats-vs-dogs -n devops-helm -f helm/cats-vs-dogs/values.yaml --set-string podAnnotations.rollout-trigger=helm-upgrade-1 --wait --timeout=240s
+Release "cats-vs-dogs-helm" has been upgraded. Happy Helming!
+NAME: cats-vs-dogs-helm
+LAST DEPLOYED: Mon Dec 14 09:38:19 2026
+NAMESPACE: devops-helm
+STATUS: deployed
+REVISION: 4
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+
+$ kubectl --context kind-devops -n devops-helm rollout status deployment/cats-vs-dogs-helm-cats-vs-dogs --timeout=180s
+deployment "cats-vs-dogs-helm-cats-vs-dogs" successfully rolled out
+
+$ kubectl --context kind-devops -n devops-helm get configmap cats-vs-dogs-helm-cats-vs-dogs-config -o jsonpath=APP_ENV
+devops-helm-upgraded
+
+$ kubectl --context kind-devops -n devops-helm exec cats-vs-dogs-helm-cats-vs-dogs-67f99d6564-lrzbg -- <updated APP_ENV and health verification>
+APP_ENV: devops-helm-upgraded
+Health: 200 {'status': 'ok', 'version': '2.0.0'}
+
+$ helm --kube-context kind-devops get values cats-vs-dogs-helm -n devops-helm --all
+COMPUTED VALUES:
+appConfig:
+  APP_ENV: devops-helm-upgraded
+  MODEL_PATH: /app/models/mobilenetv2-12.onnx
+containerPort: 5000
+image:
+  pullPolicy: Never
+  repository: cats-vs-dogs
+  tag: v2
+podAnnotations:
+  rollout-trigger: helm-upgrade-1
+probes:
+  liveness:
+    failureThreshold: 3
+    initialDelaySeconds: 20
+    path: /health
+    periodSeconds: 20
+    port: 5000
+    timeoutSeconds: 3
+  readiness:
+    failureThreshold: 3
+    initialDelaySeconds: 5
+    path: /health
+    periodSeconds: 10
+    port: 5000
+    timeoutSeconds: 3
+replicaCount: 1
+resources:
+  limits:
+    cpu: "1"
+    memory: 768Mi
+  requests:
+    cpu: 100m
+    memory: 256Mi
+service:
+  port: 80
+  targetPort: 5000
+  type: ClusterIP
+updateStrategy:
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+  type: RollingUpdate

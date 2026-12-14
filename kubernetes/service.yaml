@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: cats-vs-dogs-service
+  namespace: devops-ete
+  labels:
+    app: cats-vs-dogs
+spec:
+  type: ClusterIP
+  selector:
+    app: cats-vs-dogs
+  ports:
+    - name: http
+      port: 80
+      targetPort: 5000
+      protocol: TCP

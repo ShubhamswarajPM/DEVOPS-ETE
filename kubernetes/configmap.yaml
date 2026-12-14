@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cats-vs-dogs-config
+  namespace: devops-ete
+data:
+  APP_ENV: devops-ete
+  MODEL_PATH: /app/models/mobilenetv2-12.onnx

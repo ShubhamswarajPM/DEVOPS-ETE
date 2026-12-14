@@ -1,0 +1,86 @@
+$ kubectl --context kind-devops -n devops-ete get cronjob cats-vs-dogs-model-maintenance -o yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"batch/v1","kind":"CronJob","metadata":{"annotations":{},"labels":{"app":"cats-vs-dogs","app.kubernetes.io/component":"model-maintenance"},"name":"cats-vs-dogs-model-maintenance","namespace":"devops-ete"},"spec":{"concurrencyPolicy":"Forbid","failedJobsHistoryLimit":2,"jobTemplate":{"metadata":{"labels":{"app":"cats-vs-dogs","app.kubernetes.io/component":"model-maintenance"}},"spec":{"activeDeadlineSeconds":240,"backoffLimit":1,"template":{"metadata":{"labels":{"app":"cats-vs-dogs","app.kubernetes.io/component":"model-maintenance"}},"spec":{"containers":[{"command":["python","-c","from PIL import Image\nfrom app import classifier\n\nlabel, confidence = classifier.predict(\n    Image.new(\"RGB\", (256, 256), (127, 127, 127))\n)\nassert label in {\"Cat\", \"Dog\"} and 0 \u003c= confidence \u003c= 1\nprint(\n    \"MobileNetV2 model maintenance check passed: \"\n    f\"{label}, model score={confidence:.4f}\"\n)\n"],"envFrom":[{"configMapRef":{"name":"cats-vs-dogs-config"}}],"image":"cats-vs-dogs:v2","imagePullPolicy":"Never","name":"model-maintenance","resources":{"limits":{"cpu":"1","memory":"512Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}}],"restartPolicy":"Never"}}}},"schedule":"0 3 * * *","startingDeadlineSeconds":120,"successfulJobsHistoryLimit":2,"timeZone":"Etc/UTC"}}
+  creationTimestamp: "2026-12-14T04:04:55Z"
+  generation: 3
+  labels:
+    app: cats-vs-dogs
+    app.kubernetes.io/component: model-maintenance
+  name: cats-vs-dogs-model-maintenance
+  namespace: devops-ete
+  resourceVersion: "31901"
+  uid: 45d539fb-413f-425f-a27f-d64082c79868
+spec:
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    metadata:
+      labels:
+        app: cats-vs-dogs
+        app.kubernetes.io/component: model-maintenance
+    spec:
+      activeDeadlineSeconds: 240
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app: cats-vs-dogs
+            app.kubernetes.io/component: model-maintenance
+        spec:
+          containers:
+          - command:
+            - python
+            - -c
+            - |
+              from PIL import Image
+              from app import classifier
+
+              label, confidence = classifier.predict(
+                  Image.new("RGB", (256, 256), (127, 127, 127))
+              )
+              assert label in {"Cat", "Dog"} and 0 <= confidence <= 1
+              print(
+                  "MobileNetV2 model maintenance check passed: "
+                  f"{label}, model score={confidence:.4f}"
+              )
+            envFrom:
+            - configMapRef:
+                name: cats-vs-dogs-config
+            image: cats-vs-dogs:v2
+            imagePullPolicy: Never
+            name: model-maintenance
+            resources:
+              limits:
+                cpu: "1"
+                memory: 512Mi
+              requests:
+                cpu: 100m
+                memory: 128Mi
+            terminationMessagePath: /dev/termination-log
+            terminationMessagePolicy: File
+          dnsPolicy: ClusterFirst
+          restartPolicy: Never
+          schedulerName: default-scheduler
+          securityContext: {}
+          terminationGracePeriodSeconds: 30
+  schedule: 0 3 * * *
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 2
+  suspend: false
+  timeZone: Etc/UTC
+status:
+  lastScheduleTime: "2026-12-14T04:06:00Z"
+  lastSuccessfulTime: "2026-12-14T04:06:06Z"
+
+$ kubectl --context kind-devops -n devops-ete get jobs -o wide --show-labels
+NAME                                      STATUS     COMPLETIONS   DURATION   AGE   CONTAINERS          IMAGES            SELECTOR                                                                  LABELS
+cats-vs-dogs-health-validation            Complete   1/1           10s        88s   health-validation   cats-vs-dogs:v2   batch.kubernetes.io/controller-uid=d67a96f3-fdbc-4faa-b090-240f419b3370   app.kubernetes.io/component=health-validation,app=cats-vs-dogs
+cats-vs-dogs-model-maintenance-29953686   Complete   1/1           6s         13s   model-maintenance   cats-vs-dogs:v2   batch.kubernetes.io/controller-uid=18717249-3f85-4f11-952d-e9bc387aba90   app.kubernetes.io/component=model-maintenance,app=cats-vs-dogs
+
+$ kubectl --context kind-devops -n devops-ete get pods -l app.kubernetes.io/component=model-maintenance -o wide --show-labels
+NAME                                            READY   STATUS      RESTARTS   AGE   IP            NODE                   NOMINATED NODE   READINESS GATES   LABELS
+cats-vs-dogs-model-maintenance-29953686-4m4ph   0/1     Completed   0          13s   10.244.0.89   devops-control-plane   <none>           <none>            app.kubernetes.io/component=model-maintenance,app=cats-vs-dogs,batch.kubernetes.io/controller-uid=18717249-3f85-4f11-952d-e9bc387aba90,batch.kubernetes.io/job-name=cats-vs-dogs-model-maintenance-29953686,controller-uid=18717249-3f85-4f11-952d-e9bc387aba90,job-name=cats-vs-dogs-model-maintenance-29953686

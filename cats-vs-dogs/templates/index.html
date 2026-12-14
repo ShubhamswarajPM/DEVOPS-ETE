@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>Cats vs Dogs — Image Classifier</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Pawprint home">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>pawprint<span class="brand-dot">.</span></span>
+        </a>
+        <span class="model-badge"><span class="status-dot"></span> MobileNetV2 · ONNX · v{{ app_version }}</span>
+      </header>
+
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">A little bit of machine learning</p>
+        <h1 id="page-title">The great <span>paw</span> debate.</h1>
+        <p class="intro-copy">One photo, one very important question. Drop in a picture and let the model take a look.</p>
+      </section>
+
+      <section class="classifier-card" aria-label="Image classification">
+        <div class="card-heading">
+          <div>
+            <p class="step-label">YOUR PHOTO</p>
+            <h2>Who’s in the picture?</h2>
+          </div>
+          <span class="upload-icon" aria-hidden="true">↥</span>
+        </div>
+
+        <form action="/" method="post" enctype="multipart/form-data">
+          <label class="drop-area" for="image">
+            <span class="image-icon" aria-hidden="true">▧</span>
+            <span class="drop-title">Choose an image to get started</span>
+            <span class="drop-hint">JPG, PNG or WebP · up to 10 MB</span>
+            <input id="image" name="image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
+          </label>
+          <button class="classify-button" type="submit">Classify image <span aria-hidden="true">→</span></button>
+        </form>
+
+        {% if error %}
+          <div class="message error-message" role="alert">{{ error }}</div>
+        {% endif %}
+
+        {% if prediction %}
+          <div class="result-card" role="status" aria-live="polite">
+            <div class="result-emoji" aria-hidden="true">{% if prediction == "Cat" %}🐱{% else %}🐶{% endif %}</div>
+            <div class="result-copy">
+              <p class="step-label">THE MODEL THINKS IT’S A</p>
+              <h2>{{ prediction }}!</h2>
+              <p class="result-detail">{{ confidence }} model score{% if filename %} · {{ filename }}{% endif %}</p>
+            </div>
+          </div>
+        {% endif %}
+      </section>
+
+      <footer>
+        <span>Curious minds. Good paws.</span>
+        <span>Powered by a pretrained image model</span>
+      </footer>
+    </main>
+  </body>
+</html>

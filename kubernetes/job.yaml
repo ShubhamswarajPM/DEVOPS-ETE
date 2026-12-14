@@ -1,0 +1,45 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cats-vs-dogs-health-validation
+  namespace: devops-ete
+  labels:
+    app: cats-vs-dogs
+    app.kubernetes.io/component: health-validation
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels:
+        app: cats-vs-dogs
+        app.kubernetes.io/component: health-validation
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: health-validation
+          image: cats-vs-dogs:v2
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import json
+              import urllib.request
+
+              with urllib.request.urlopen(
+                  "http://cats-vs-dogs-service/health", timeout=10
+              ) as response:
+                  result = json.loads(response.read())
+                  assert response.status == 200 and result.get("status") == "ok"
+                  print(
+                      "Health validation passed: "
+                      f"HTTP {response.status}, version={result.get('version')}"
+                  )
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

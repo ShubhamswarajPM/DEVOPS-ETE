@@ -1,0 +1,59 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cats-vs-dogs-model-maintenance
+  namespace: devops-ete
+  labels:
+    app: cats-vs-dogs
+    app.kubernetes.io/component: model-maintenance
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    metadata:
+      labels:
+        app: cats-vs-dogs
+        app.kubernetes.io/component: model-maintenance
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 240
+      template:
+        metadata:
+          labels:
+            app: cats-vs-dogs
+            app.kubernetes.io/component: model-maintenance
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: model-maintenance
+              image: cats-vs-dogs:v2
+              imagePullPolicy: Never
+              envFrom:
+                - configMapRef:
+                    name: cats-vs-dogs-config
+              command:
+                - python
+                - -c
+                - |
+                  from PIL import Image
+                  from app import classifier
+
+                  label, confidence = classifier.predict(
+                      Image.new("RGB", (256, 256), (127, 127, 127))
+                  )
+                  assert label in {"Cat", "Dog"} and 0 <= confidence <= 1
+                  print(
+                      "MobileNetV2 model maintenance check passed: "
+                      f"{label}, model score={confidence:.4f}"
+                  )
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  cpu: "1"
+                  memory: 512Mi

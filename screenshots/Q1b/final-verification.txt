@@ -1,0 +1,41 @@
+$ kubectl --context kind-devops -n devops-ete get deployment,pods,services,endpointslices
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS     IMAGES            SELECTOR
+deployment.apps/cats-vs-dogs   4/4     4            4           32m   cats-vs-dogs   cats-vs-dogs:v2   app=cats-vs-dogs
+
+NAME                                                READY   STATUS      RESTARTS   AGE     IP            NODE                   NOMINATED NODE   READINESS GATES
+pod/cats-vs-dogs-7cb6658bc-6v5k5                    1/1     Running     0          5m23s   10.244.0.86   devops-control-plane   <none>           <none>
+pod/cats-vs-dogs-7cb6658bc-npq9x                    1/1     Running     0          5m45s   10.244.0.84   devops-control-plane   <none>           <none>
+pod/cats-vs-dogs-7cb6658bc-r7thb                    1/1     Running     0          5m57s   10.244.0.82   devops-control-plane   <none>           <none>
+pod/cats-vs-dogs-7cb6658bc-zd2pq                    1/1     Running     0          5m34s   10.244.0.85   devops-control-plane   <none>           <none>
+pod/cats-vs-dogs-health-validation-67nq9            0/1     Completed   0          5m1s    10.244.0.87   devops-control-plane   <none>           <none>
+pod/cats-vs-dogs-model-maintenance-29953686-4m4ph   0/1     Completed   0          3m46s   10.244.0.89   devops-control-plane   <none>           <none>
+
+NAME                           TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)   AGE   SELECTOR
+service/cats-vs-dogs-service   ClusterIP   10.96.240.253   <none>        80/TCP    32m   app=cats-vs-dogs
+
+NAME                                                        ADDRESSTYPE   PORTS   ENDPOINTS                                         AGE
+endpointslice.discovery.k8s.io/cats-vs-dogs-service-72njk   IPv4          5000    10.244.0.82,10.244.0.84,10.244.0.85 + 2 more...   32m
+
+$ kubectl --context kind-devops -n devops-ete get configmap cats-vs-dogs-config
+NAME                  DATA   AGE
+cats-vs-dogs-config   2      5m58s
+
+$ kubectl --context kind-devops -n devops-ete get secret cats-vs-dogs-db-credentials
+NAME                          TYPE     DATA   AGE
+cats-vs-dogs-db-credentials   Opaque   2      5m58s
+
+$ kubectl --context kind-devops -n devops-ete exec cats-vs-dogs-7cb6658bc-6v5k5 -- <environment presence check; secret values redacted>
+ConfigMap settings available: APP_ENV=devops-ete, MODEL_PATH=/app/models/mobilenetv2-12.onnx
+Secret variables available (values redacted): DB_USERNAME, DB_PASSWORD
+
+$ kubectl --context kind-devops -n devops-ete get job cats-vs-dogs-health-validation
+NAME                             STATUS     COMPLETIONS   DURATION   AGE
+cats-vs-dogs-health-validation   Complete   1/1           10s        5m2s
+
+$ kubectl --context kind-devops -n devops-ete get cronjob cats-vs-dogs-model-maintenance
+NAME                             SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cats-vs-dogs-model-maintenance   0 3 * * *   Etc/UTC    False     0        3m47s           4m52s
+
+$ kubectl --context kind-devops -n devops-ete get job cats-vs-dogs-model-maintenance-29953686
+NAME                                      STATUS     COMPLETIONS   DURATION   AGE
+cats-vs-dogs-model-maintenance-29953686   Complete   1/1           6s         3m47s
